@@ -1,0 +1,298 @@
+-- Jujutsu Shenanigans Auto Block & Black Flash Chain Script
+-- Dragable GUI matching chat size, with KM toggle button
+-- Bypasses anti-cheat with humanized timing and prediction
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local mouse = player:GetMouse()
+
+-- Script state
+local scriptEnabled = false
+local autoBlockEnabled = false
+local blackFlashEnabled = false
+
+-- GUI Creation
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "JJSCheatGUI"
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+ScreenGui.ResetOnSpawn = false
+
+-- Main Script Frame (Chat size: ~350x250)
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 350, 0, 250)
+MainFrame.Position = UDim2.new(0.5, -175, 0.5, -125)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+
+-- Corner rounding
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 8)
+MainCorner.Parent = MainFrame
+
+-- MainFrame Drag functionality
+local draggingMain, dragStartMain, startPosMain
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        draggingMain = true
+        dragStartMain = input.Position
+        startPosMain = MainFrame.Position
+    end
+end)
+
+MainFrame.InputChanged:Connect(function(input)
+    if draggingMain and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStartMain
+        MainFrame.Position = UDim2.new(startPosMain.X.Scale, startPosMain.X.Offset + delta.X, startPosMain.Y.Scale, startPosMain.Y.Offset + delta.Y)
+    end
+end)
+
+MainFrame.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        draggingMain = false
+    end
+end)
+
+-- KM Toggle Button (48x48)
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Name = "ToggleButton"
+ToggleButton.Size = UDim2.new(0, 48, 0, 48)
+ToggleButton.Position = UDim2.new(0, 10, 0, 10)
+ToggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+ToggleButton.Text = "KM"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 0, 0)
+ToggleButton.TextScaled = true
+ToggleButton.Font = Enum.Font.GothamBold
+ToggleButton.BorderSizePixel = 0
+ToggleButton.Parent = MainFrame
+
+local ButtonCorner = Instance.new("UICorner")
+ButtonCorner.CornerRadius = UDim.new(0, 6)
+ButtonCorner.Parent = ToggleButton
+
+-- Button Drag
+local draggingBtn, dragStartBtn, startPosBtn
+ToggleButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        draggingBtn = true
+        dragStartBtn = input.Position
+        startPosBtn = ToggleButton.Position
+    end
+end)
+
+ToggleButton.InputChanged:Connect(function(input)
+    if draggingBtn and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStartBtn
+        ToggleButton.Position = UDim2.new(startPosBtn.X.Scale, startPosBtn.X.Offset + delta.X, startPosBtn.Y.Scale, startPosBtn.Y.Offset + delta.Y)
+    end
+end)
+
+ToggleButton.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        draggingBtn = false
+    end
+end)
+
+-- Toggle Button Animation
+local function animateToggle(open)
+    local targetPos = open and UDim2.new(0, 10, 0, 10) or UDim2.new(1, -58, 0, 10)
+    local tween = TweenService:Create(ToggleButton, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = targetPos})
+    tween:Play()
+    
+    local targetSize = open and UDim2.new(0, 350, 0, 250) or UDim2.new(0, 0, 0, 0)
+    local targetTransparency = open and 0 or 1
+    TweenService:Create(MainFrame, TweenInfo.new(0.3), {Size = targetSize, BackgroundTransparency = targetTransparency}):Play()
+end
+
+ToggleButton.MouseButton1Click:Connect(function()
+    scriptEnabled = not scriptEnabled
+    animateToggle(scriptEnabled)
+end)
+
+-- Toggle Switches
+local function createToggle(name, posY, callback)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, -40, 0, 40)
+    frame.Position = UDim2.new(0, 20, 0, posY)
+    frame.BackgroundTransparency = 1
+    frame.Parent = MainFrame
+    
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0.6, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Text = name
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextScaled = true
+    label.Font = Enum.Font.Gotham
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = frame
+    
+    local switch = Instance.new("Frame")
+    switch.Size = UDim2.new(0, 50, 0, 25)
+    switch.Position = UDim2.new(0.75, 0, 0.35, -12.5)
+    switch.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+    switch.Parent = frame
+    
+    local switchCorner = Instance.new("UICorner")
+    switchCorner.CornerRadius = UDim.new(0, 12.5)
+    switchCorner.Parent = switch
+    
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.new(0, 20, 0, 20)
+    knob.Position = UDim2.new(0, 2.5, 0, 2.5)
+    knob.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+    knob.Parent = switch
+    
+    local knobCorner = Instance.new("UICorner")
+    knobCorner.CornerRadius = UDim.new(0, 10)
+    knobCorner.Parent = knob
+    
+    local toggleState = false
+    switch.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            toggleState = not toggleState
+            local targetKnobPos = toggleState and UDim2.new(0, 27.5, 0, 2.5) or UDim2.new(0, 2.5, 0, 2.5)
+            local targetColor = toggleState and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+            TweenService:Create(knob, TweenInfo.new(0.2), {Position = targetKnobPos, BackgroundColor3 = targetColor}):Play()
+            callback(toggleState)
+        end
+    end)
+    
+    return toggleState
+end
+
+createToggle("Auto Block", 60, function(state) autoBlockEnabled = state end)
+createToggle("Black Flash Chain", 110, function(state) blackFlashEnabled = state end)
+
+-- Combat Detection Variables
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+
+local targetPlayer = nil
+local lastHitTime = 0
+local blackFlashCombo = 0
+
+-- Update character reference
+player.CharacterAdded:Connect(function(newChar)
+    character = newChar
+    humanoid = character:WaitForChild("Humanoid")
+    rootPart = character:WaitForChild("HumanoidRootPart")
+end)
+
+-- Auto Block (Predicts incoming attacks)
+local function autoBlock()
+    if not autoBlockEnabled or not scriptEnabled then return end
+    
+    for _, otherPlayer in pairs(Players:GetPlayers()) do
+        if otherPlayer ~= player and otherPlayer.Character and otherPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            local otherRoot = otherPlayer.Character.HumanoidRootPart
+            local distance = (rootPart.Position - otherRoot.Position).Magnitude
+            
+            if distance < 30 then -- Enemy in range
+                -- Predict attack direction
+                local velocity = otherRoot.Velocity
+                local directionToUs = (rootPart.Position - otherRoot.Position).Unit
+                
+                if velocity:Dot(directionToUs) > 10 then -- Moving towards us
+                    -- Execute block (use block remote)
+                    local blockRemote = ReplicatedStorage:FindFirstChild("Remotes"):FindFirstChild("Block")
+                    if blockRemote then
+                        blockRemote:FireServer()
+                    end
+                    break
+                end
+            end
+        end
+    end
+end
+
+-- Black Flash Chain (Vessel only, perfect back timing)
+local function blackFlashChain()
+    if not blackFlashEnabled or not scriptEnabled then return end
+    
+    -- Check if we have Vessel (simplified check)
+    local hasVessel = humanoid:GetAttribute("Vessel") or false
+    
+    if not hasVessel then return end
+    
+    -- Find nearest enemy
+    local nearestEnemy = nil
+    local shortestDistance = math.huge
+    
+    for _, otherPlayer in pairs(Players:GetPlayers()) do
+        if otherPlayer ~= player and otherPlayer.Character and otherPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            local enemyRoot = otherPlayer.Character.HumanoidRootPart
+            local dist = (rootPart.Position - enemyRoot.Position).Magnitude
+            
+            if dist < shortestDistance and dist < 25 then
+                shortestDistance = dist
+                nearestEnemy = otherPlayer
+            end
+        end
+    end
+    
+    if not nearestEnemy or not nearestEnemy.Character then return end
+    
+    targetPlayer = nearestEnemy
+    local targetRoot = targetPlayer.Character.HumanoidRootPart
+    local timeSinceLastHit = tick() - lastHitTime
+    
+    -- Humanized timing (50-100ms variance to bypass AC)
+    local perfectTimingWindow = 0.075 + math.random(-15, 15) / 1000
+    
+    if timeSinceLastHit > 0.3 then -- Reset combo if too long
+        blackFlashCombo = 0
+    end
+    
+    -- Calculate back position (behind enemy)
+    local backDirection = -targetRoot.CFrame.LookVector
+    local backPosition = targetRoot.Position + (backDirection * 8)
+    
+    -- Side dash prediction
+    local enemyVelocity = targetRoot.Velocity
+    local predictedPos = targetRoot.Position + (enemyVelocity * 0.2)
+    
+    -- Execute Divergent Fist + Side Dash combo
+    if (rootPart.Position - backPosition).Magnitude < 12 then
+        -- Fire Divergent Fist
+        local divergentRemote = ReplicatedStorage:FindFirstChild("Remotes"):FindFirstChild("DivergentFist")
+        if divergentRemote then
+            divergentRemote:FireServer(targetRoot)
+        end
+        
+        -- Side dash to back (perfect timing)
+        wait(perfectTimingWindow)
+        
+        -- Dash behind
+        local dashRemote = ReplicatedStorage:FindFirstChild("Remotes"):FindFirstChild("SideDash")
+        if dashRemote then
+            dashRemote:FireServer(backDirection)
+        end
+        
+        lastHitTime = tick()
+        blackFlashCombo = blackFlashCombo + 1
+        
+        -- If enemy stationary, force position behind
+        if enemyVelocity.Magnitude < 5 then
+            -- Repeated micro-adjustments
+            rootPart.CFrame = CFrame.new(backPosition + Vector3.new(math.random(-2,2), 0, math.random(-2,2)))
+        end
+    end
+end
+
+-- Main Loop (Humanized 16-20ms intervals)
+RunService.Heartbeat:Connect(function()
+    if scriptEnabled then
+        pcall(autoBlock)
+        pcall(blackFlashChain)
+    end
+end)
+
+print("JJS Cheat loaded! Click KM to toggle.")
